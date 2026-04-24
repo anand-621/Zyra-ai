@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Zyra AI — Chat</title>
+<style>
+/* ═══════════════════════════════════════════
+   RESET & TOKENS
+═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg0:        #060910;
+  --bg1:        #0c1220;
+  --bg2:        #111827;
+  --bg3:        #1a2236;
+  --bg4:        #243047;
+  --glass:      rgba(17, 24, 39, 0.78);
+  --glass-b:    rgba(255,255,255,0.06);
+  --glass-b2:   rgba(255,255,255,0.10);
+  --accent:     #6366f1;
+  --accent2:    #8b5cf6;
+  --accent3:    #a78bfa;
+  --green:      #22c55e;
+  --green2:     #16a34a;
+  --red:        #ef4444;
+  --txt:        #f0f4ff;
+  --txt2:       #94a3b8;
+  --txt3:       #4b5e7a;
+  --sidebar-w:  272px;
+  --hdr:        58px;
+  --font:       'Segoe UI', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono:       'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+}
+
+html, body { height: 100%; background: var(--bg0); font-family: var(--font); color: var(--txt); overflow: hidden; }
+
+/* Ambient BG */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 70% 55% at 15% 0%,  rgba(99,102,241,.18) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 45% at 88% 100%, rgba(139,92,246,.14) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 35% at 50% 50%,  rgba(6,9,16,.9) 0%, transparent 100%),
+    var(--bg0);
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════
+   LOGIN SCREEN
+═══════════════════════════════════════════ */
+#login-screen {
+  position: fixed; inset: 0; z-index: 100;
+  display: none;
+  align-items: center; justify-content: center;
+  background:
+    radial-gradient(ellipse 80% 70% at 30% 20%, rgba(99,102,241,.22) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 55% at 80% 85%, rgba(139,92,246,.16) 0%, transparent 55%),
+    var(--bg0);
+  animation: fadeIn .4s ease;
+}
+#login-screen.hide { animation: fadeOut .3s ease forwards; }
+
+@keyframes fadeIn  { from{opacity:0} to{opacity:1} }
+@keyframes fadeOut { from{opacity:1} to{opacity:0} }
+
+.login-card {
+  width: 100%; max-width: 420px;
+  background: var(--glass);
+  border: 1px solid var(--glass-b2);
+  border-radius: 24px;
+  padding: 44px 40px;
+  backdrop-filter: blur(28px) saturate(160%);
+  box-shadow: 0 32px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(99,102,241,.08);
+  animation: slideUp .5s cubic-bezier(.22,1,.36,1) .1s both;
+  margin: 16px;
+}
+@keyframes slideUp { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:none} }
+
+.login-logo {
+  width: 60px; height: 60px; border-radius: 18px; margin: 0 auto 20px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 30px rgba(99,102,241,.45);
+}
+.login-logo svg { width: 30px; height: 30px; }
+.login-card h1 { text-align:center; font-size:1.65rem; font-weight:700; letter-spacing:-.02em; }
+.login-card h1 span { background: linear-gradient(90deg, var(--accent3), var(--green)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.login-card p  { text-align:center; color:var(--txt2); font-size:.9rem; margin-top:6px; margin-bottom:28px; }
+
+.login-field { margin-bottom: 14px; }
+.login-field label { display:block; font-size:.8rem; font-weight:600; color:var(--txt2); margin-bottom:6px; letter-spacing:.04em; text-transform:uppercase; }
+.login-field input {
+  width:100%; padding:12px 16px; border-radius:12px;
+  background:rgba(255,255,255,.05); border:1px solid var(--glass-b2);
+  color:var(--txt); font-family:var(--font); font-size:.95rem;
+  outline:none; transition:border-color .2s, box-shadow .2s;
+}
+.login-field input::placeholder { color:var(--txt3); }
+.login-field input:focus { border-color:rgba(99,102,241,.55); box-shadow:0 0 0 3px rgba(99,102,241,.12); }
+
+.btn-primary {
+  width:100%; padding:13px; border-radius:12px; border:none; cursor:pointer;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color:#fff; font-family:var(--font); font-size:.97rem; font-weight:600;
+  letter-spacing:.01em; margin-top:6px;
+  box-shadow:0 4px 18px rgba(99,102,241,.38);
+  transition:opacity .2s, transform .15s, box-shadow .2s;
+}
+.btn-primary:hover { opacity:.92; transform:translateY(-1px); box-shadow:0 6px 24px rgba(99,102,241,.5); }
+.btn-primary:active { transform:translateY(0); opacity:1; }
+
+/* ═══════════════════════════════════════════
+   SHELL LAYOUT
+═══════════════════════════════════════════ */
+#shell {
+  position: relative; z-index: 1;
+  display: flex; height: 100vh;
+  visibility: hidden; opacity: 0;
+  transition: opacity .4s;
+}
+#shell.visible { visibility: visible; opacity: 1; }
+
+/* ═══════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════ */
+#sidebar {
+  width: var(--sidebar-w); flex-shrink: 0;
+  background: rgba(10,14,26,.92);
+  border-right: 1px solid var(--glass-b);
+  display: flex; flex-direction: column;
+  backdrop-filter: blur(20px);
+  transition: transform .3s ease, margin-left .3s ease, opacity .3s ease;
+  z-index: 30; overflow: hidden;
+}
+
+/* Desktop collapse */
+#shell.sidebar-collapsed #sidebar {
+  transform: translateX(-100%);
+  margin-left: calc(-1 * var(--sidebar-w));
+  opacity: 0; pointer-events: none;
+}
+
+/* Hamburger → × animation */
+#sb-toggle .bar { transition: transform .25s ease, opacity .25s ease; transform-origin: center; }
+#shell.sidebar-collapsed #sb-toggle .bar-mid { opacity: 0; transform: scaleX(0); }
+#shell.sidebar-collapsed #sb-toggle .bar-top { transform: rotate(45deg) translate(4px, 4px); }
+#shell.sidebar-collapsed #sb-toggle .bar-bot { transform: rotate(-45deg) translate(4px, -4px); }
+
+.sb-top { padding: 16px 14px 10px; border-bottom: 1px solid var(--glass-b); }
+
+.new-chat-btn {
+  width: 100%; padding: 11px 14px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; cursor: pointer; color: #fff;
+  font-family: var(--font); font-size: .88rem; font-weight: 600;
+  display: flex; align-items: center; gap: 9px;
+  transition: opacity .2s, transform .15s;
+  box-shadow: 0 3px 14px rgba(99,102,241,.3);
+}
+.new-chat-btn:hover  { opacity: .9; transform: translateY(-1px); }
+.new-chat-btn:active { transform: none; }
+.new-chat-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+.sb-section-label {
+  font-size: .70rem; font-weight: 700; color: var(--txt3);
+  letter-spacing: .08em; text-transform: uppercase;
+  padding: 14px 16px 6px;
+}
+
+.sb-history { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+.sb-history::-webkit-scrollbar { width: 3px; }
+.sb-history::-webkit-scrollbar-thumb { background: rgba(99,102,241,.3); border-radius: 3px; }
+.sb-history::-webkit-scrollbar-track { background: transparent; }
+
+.hist-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 10px; border-radius: 10px; cursor: pointer;
+  transition: background .18s, box-shadow .18s, transform .15s; position: relative;
+}
+.hist-item:hover {
+  background: rgba(99,102,241,.10);
+  box-shadow: 0 0 0 1px rgba(99,102,241,.15);
+  transform: translateX(2px);
+}
+.hist-item.active {
+  background: rgba(99,102,241,.18);
+  box-shadow: 0 0 0 1px rgba(99,102,241,.25);
+}
+.hist-item .hi-icon { flex-shrink:0; color:var(--txt3); }
+.hist-item .hi-icon svg { width:14px; height:14px; display:block; }
+.hist-title {
+  flex: 1; font-size: .83rem; color: var(--txt2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hist-item.active .hist-title { color: var(--txt); font-weight: 500; }
+.hist-del {
+  opacity: 0; flex-shrink: 0; background: none; border: none;
+  color: var(--txt3); cursor: pointer; padding: 3px;
+  border-radius: 5px; line-height:1; transition: opacity .15s, color .15s;
+}
+.hist-del svg { width:12px; height:12px; display:block; }
+.hist-item:hover .hist-del { opacity: 1; }
+.hist-del:hover { color: var(--red); }
+
+.sb-bottom { padding: 12px 10px; border-top: 1px solid var(--glass-b); }
+
+.user-tile {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 12px;
+  background: rgba(255,255,255,.04); border: 1px solid var(--glass-b);
+}
+.user-avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--green2), var(--green));
+  display: flex; align-items: center; justify-content: center;
+  font-size: .88rem; font-weight: 700; color: #fff; flex-shrink: 0;
+}
+.user-info { flex: 1; min-width: 0; }
+.user-name  { font-size: .86rem; font-weight: 600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.user-label { font-size: .70rem; color: var(--txt3); }
+.logout-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--txt3); padding: 5px; border-radius: 7px;
+  transition: color .15s, background .15s; display: flex; align-items: center;
+}
+.logout-btn:hover { color: var(--red); background: rgba(239,68,68,.1); }
+.logout-btn svg { width: 15px; height: 15px; display:block; }
+
+/* Mobile overlay */
+#sb-overlay {
+  display: none; position: fixed; inset: 0; z-index: 29;
+  background: rgba(0,0,0,.55); backdrop-filter: blur(2px);
+}
+
+/* ═══════════════════════════════════════════
+   MAIN PANEL
+═══════════════════════════════════════════ */
+#main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+/* Header */
+#hdr {
+  height: var(--hdr); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px;
+  background: rgba(6,9,16,.75);
+  border-bottom: 1px solid var(--glass-b);
+  backdrop-filter: blur(20px);
+}
+.hdr-left  { display: flex; align-items: center; gap: 12px; }
+.hdr-right { display: flex; align-items: center; gap: 8px; }
+
+#sb-toggle {
+  display: flex;
+  width: 36px; height: 36px; border-radius: 10px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--glass-b);
+  color: var(--txt2); cursor: pointer;
+  align-items: center; justify-content: center;
+  transition: background .15s, transform .15s; flex-shrink: 0;
+}
+#sb-toggle:hover { background: rgba(99,102,241,.15); color: var(--accent3); transform: scale(1.05); }
+#sb-toggle svg { width:17px; height:17px; }
+
+.hdr-brand { display: flex; align-items: center; gap: 9px; }
+.hdr-logo {
+  width: 30px; height: 30px; border-radius: 9px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 14px rgba(99,102,241,.35);
+  transition: transform .15s, box-shadow .2s;
+}
+.hdr-logo:hover { transform: scale(1.08); box-shadow: 0 0 22px rgba(99,102,241,.55); }
+.hdr-logo svg { width: 16px; height: 16px; }
+.hdr-name { font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; }
+.hdr-name span { color: var(--accent3); }
+
+.status-pill {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 20px;
+  background: rgba(255,255,255,.04); border: 1px solid var(--glass-b);
+  font-size: .74rem; color: var(--txt2); font-weight: 500; white-space: nowrap;
+}
+.status-dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation: pulse 2s infinite; flex-shrink:0; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+.model-badge {
+  display: inline-flex; align-items: center;
+  padding: 4px 11px; border-radius: 20px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; font-size: .73rem; font-weight: 700;
+  letter-spacing: .04em; white-space: nowrap;
+  box-shadow: 0 0 12px rgba(99,102,241,.4), 0 0 0 1px rgba(139,92,246,.3);
+  transition: box-shadow .2s, transform .15s;
+}
+.model-badge:hover { box-shadow: 0 0 20px rgba(99,102,241,.6); transform: scale(1.04); }
+
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: rgba(255,255,255,.04); border: 1px solid var(--glass-b);
+  color: var(--txt2); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s, color .15s, transform .15s;
+}
+.icon-btn:hover { background: rgba(99,102,241,.12); color: var(--accent3); transform: scale(1.05); }
+.icon-btn:active { transform: scale(.94); }
+.icon-btn svg { width:15px; height:15px; display:block; }
+
+/* ═══════════════════════════════════════════
+   CHAT AREA
+═══════════════════════════════════════════ */
+#chat-area {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: 24px 0 8px; scroll-behavior: smooth;
+  position: relative;
+}
+#chat-area::-webkit-scrollbar { width: 4px; }
+#chat-area::-webkit-scrollbar-thumb { background: rgba(99,102,241,.25); border-radius: 4px; }
+#chat-area::-webkit-scrollbar-track { background: transparent; }
+
+#chat-inner {
+  max-width: 760px; margin: 0 auto;
+  padding: 0 20px; display: flex; flex-direction: column; gap: 4px;
+}
+
+/* Welcome */
+.welcome-wrap {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 48px 16px;
+  text-align: center; gap: 14px;
+  animation: fadeUp .5s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+
+.welcome-icon {
+  width: 80px; height: 80px; border-radius: 26px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 50px rgba(99,102,241,.35);
+  animation: breathe 4s ease-in-out infinite;
+}
+@keyframes breathe { 0%,100%{box-shadow:0 0 50px rgba(99,102,241,.35)} 50%{box-shadow:0 0 70px rgba(139,92,246,.55)} }
+.welcome-icon svg { width: 40px; height: 40px; }
+.welcome-wrap h2 { font-size: 1.7rem; font-weight: 700; letter-spacing: -.02em; }
+.welcome-wrap h2 span { background: linear-gradient(90deg,var(--accent3),var(--green)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.welcome-wrap p  { color: var(--txt2); font-size: .93rem; max-width: 380px; line-height: 1.65; }
+
+.chip-grid { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; margin-top: 8px; }
+.chip {
+  padding: 9px 16px; border-radius: 20px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--glass-b2);
+  color: var(--txt2); font-size: .82rem; cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s, transform .15s;
+}
+.chip:hover { background:rgba(99,102,241,.12); border-color:rgba(99,102,241,.35); color:var(--txt); transform:translateY(-2px); }
+.chip:active { transform:none; }
+
+/* Day divider */
+.day-sep {
+  display: flex; align-items: center; gap: 12px; margin: 18px 0 8px;
+}
+.day-sep::before, .day-sep::after { content:''; flex:1; height:1px; background:var(--glass-b); }
+.day-sep span { font-size:.70rem; color:var(--txt3); letter-spacing:.06em; white-space:nowrap; }
+
+/* Message rows */
+.msg-row {
+  display: flex; gap: 10px; padding: 4px 0;
+  animation: fadeUp .3s cubic-bezier(.22,1,.36,1) both;
+}
+.msg-row.user { justify-content: flex-end; }
+.msg-row.ai   { justify-content: flex-start; }
+
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; font-weight: 700; align-self: flex-end;
+}
+.avatar.ai-av   { background: linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 12px rgba(99,102,241,.4); color:#fff; }
+.avatar.user-av { background: linear-gradient(135deg,var(--green2),var(--green)); color:#fff; }
+
+.bubble-wrap { display:flex; flex-direction:column; gap:4px; max-width:min(76%,640px); }
+.msg-row.user .bubble-wrap { align-items:flex-end; }
+
+.bubble {
+  padding: 11px 16px; border-radius: 18px;
+  font-size: .93rem; line-height: 1.68;
+  word-break: break-word; white-space: pre-wrap;
+}
+.msg-row.user .bubble {
+  background: linear-gradient(135deg, var(--green2), var(--green));
+  border-bottom-right-radius: 5px; color: #fff;
+  box-shadow: 0 4px 18px rgba(34,197,94,.2);
+}
+.msg-row.ai .bubble {
+  background: var(--bg3); border: 1px solid var(--glass-b2);
+  border-bottom-left-radius: 5px; color: var(--txt);
+  box-shadow: 0 4px 18px rgba(0,0,0,.25);
+}
+
+.bubble-actions {
+  display: flex; gap: 6px; opacity: 0; transition: opacity .2s; padding: 0 4px;
+}
+.msg-row:hover .bubble-actions { opacity: 1; }
+
+.ba-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 9px; border-radius: 7px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--glass-b);
+  color: var(--txt3); font-size: .72rem; font-family: var(--font);
+  cursor: pointer; transition: background .15s, color .15s;
+}
+.ba-btn:hover { background:rgba(99,102,241,.12); color:var(--txt2); }
+.ba-btn svg { width:11px; height:11px; }
+.ba-btn.copied { color:var(--green); border-color:rgba(34,197,94,.3); }
+
+/* Typing indicator */
+.typing-row {
+  display: flex; gap: 10px; align-items: flex-end;
+  padding: 4px 0; animation: fadeUp .25s ease both;
+}
+.typing-bubble {
+  padding: 14px 18px; border-radius: 18px; border-bottom-left-radius: 5px;
+  background: var(--bg3); border: 1px solid var(--glass-b2);
+  display: flex; align-items: center; gap: 5px;
+}
+.typing-label { font-size:.78rem; color:var(--txt3); margin-right:4px; }
+.dot { width:6px; height:6px; border-radius:50%; background:var(--accent3); animation:dotBounce 1.2s ease-in-out infinite; }
+.dot:nth-child(2){animation-delay:.15s}
+.dot:nth-child(3){animation-delay:.30s}
+@keyframes dotBounce { 0%,80%,100%{transform:translateY(0);opacity:.5} 40%{transform:translateY(-6px);opacity:1} }
+
+/* Error bubble */
+.error-bubble { background:rgba(239,68,68,.1)!important; border-color:rgba(239,68,68,.3)!important; color:#fca5a5!important; }
+
+/* Code blocks */
+.bubble pre {
+  background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px; padding: 12px 14px; margin: 8px 0;
+  overflow-x: auto; font-family: var(--mono); font-size: .82rem;
+  line-height: 1.55; white-space: pre;
+}
+.bubble code { font-family:var(--mono); font-size:.86em; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.09); border-radius:4px; padding:2px 6px; }
+.bubble pre code { background:none; border:none; padding:0; font-size:inherit; }
+.bubble strong { color:#e2e8f0; }
+.bubble em { color:#c4b5fd; font-style:italic; }
+
+/* ═══════════════════════════════════════════
+   INPUT BAR
+═══════════════════════════════════════════ */
+#input-bar {
+  flex-shrink: 0; padding: 12px 20px 18px;
+  background: rgba(6,9,16,.80); border-top: 1px solid var(--glass-b);
+  backdrop-filter: blur(20px);
+}
+.input-max { max-width: 760px; margin: 0 auto; }
+
+.input-wrap {
+  display: flex; align-items: flex-end; gap: 10px;
+  background: var(--bg3); border: 1px solid var(--glass-b2);
+  border-radius: 16px; padding: 10px 10px 10px 18px;
+  transition: border-color .22s, box-shadow .22s;
+  position: relative;
+}
+.input-wrap:focus-within {
+  border-color: rgba(99,102,241,.45);
+  box-shadow: 0 0 0 3px rgba(99,102,241,.10);
+}
+
+#msg-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--txt); font-family: var(--font); font-size: .94rem;
+  line-height: 1.55; resize: none; min-height: 24px; max-height: 160px;
+  overflow-y: auto; padding-top: 2px;
+}
+#msg-input::placeholder { color: var(--txt3); }
+#msg-input::-webkit-scrollbar { width:3px; }
+#msg-input::-webkit-scrollbar-thumb { background:var(--bg4); border-radius:3px; }
+
+#clear-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 7px 12px; border-radius: 9px;
+  background: rgba(255,255,255,.04); border: 1px solid var(--glass-b);
+  color: var(--txt3); font-family: var(--font); font-size: .78rem;
+  cursor: pointer; flex-shrink: 0;
+  transition: background .15s, color .15s; align-self: center;
+}
+#clear-btn:hover { background:rgba(239,68,68,.1); color:var(--red); border-color:rgba(239,68,68,.25); }
+#clear-btn svg { width:13px; height:13px; }
+
+#send-btn {
+  width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 3px 14px rgba(99,102,241,.35);
+  transition: opacity .2s, transform .15s, box-shadow .2s;
+}
+#send-btn:hover:not(:disabled)  { opacity:.9; transform:scale(1.06); box-shadow:0 5px 22px rgba(99,102,241,.5); }
+#send-btn:active:not(:disabled) { transform:scale(.94); }
+#send-btn:disabled { opacity:.3; cursor:not-allowed; transform:none!important; box-shadow:none!important; }
+#send-btn svg { width:18px; height:18px; }
+
+/* Spinner */
+.spin-ring {
+  width:18px; height:18px; border-radius:50%;
+  border:2.5px solid rgba(255,255,255,.25);
+  border-top-color:#fff; animation: spin .7s linear infinite;
+}
+@keyframes spin { to{transform:rotate(360deg)} }
+
+.input-footer { display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:0 2px; }
+.input-hint { font-size:.68rem; color:var(--txt3); }
+.input-hint kbd { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:4px; padding:1px 5px; font-size:.65rem; font-family:var(--font); }
+.char-count { font-size:.68rem; color:var(--txt3); }
+
+/* ═══════════════════════════════════════════
+   RGB THINKING EFFECT
+═══════════════════════════════════════════ */
+@keyframes rgbMove {
+  0%   { background-position: 0%   50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0%   50%; }
+}
+
+#chat-area::before {
+  content: ''; position: absolute; inset: -1px; z-index: -1;
+  background: linear-gradient(90deg,#6366f1,#8b5cf6,#06b6d4,#22c55e,#f59e0b,#ef4444,#6366f1);
+  background-size: 300% 300%; opacity: 0; pointer-events: none;
+  filter: blur(7px); transition: opacity .5s ease;
+}
+#chat-area.thinking::before { opacity: .24; animation: rgbMove 2.6s linear infinite; }
+#chat-area.thinking {
+  box-shadow: inset 0 0 0 1px rgba(99,102,241,.10), 0 0 20px rgba(99,102,241,.06);
+}
+
+.input-wrap::before {
+  content: ''; position: absolute; inset: -1px; z-index: -1;
+  border-radius: 17px;
+  background: linear-gradient(90deg,#6366f1,#8b5cf6,#06b6d4,#22c55e,#f59e0b,#ef4444,#6366f1);
+  background-size: 300% 300%; opacity: 0; filter: blur(4px);
+  transition: opacity .5s ease;
+}
+.input-wrap.thinking::before  { opacity: .5; animation: rgbMove 2.6s linear infinite; }
+.input-wrap.thinking { border-color: rgba(99,102,241,.25) !important; box-shadow: 0 0 10px rgba(0,255,255,.07); }
+
+/* ═══════════════════════════════════════════
+   MISC
+═══════════════════════════════════════════ */
+.hist-empty { padding:20px 16px; text-align:center; color:var(--txt3); font-size:.80rem; line-height:1.6; }
+
+#toast {
+  position:fixed; bottom:90px; left:50%; transform:translateX(-50%) translateY(10px);
+  background:var(--bg3); border:1px solid var(--glass-b2);
+  padding:9px 20px; border-radius:30px; font-size:.82rem; color:var(--txt2);
+  opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+  z-index:200; white-space:nowrap;
+}
+#toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════ */
+@media (max-width: 768px) {
+  #sidebar {
+    position: fixed; top: 0; left: 0; height: 100%;
+    transform: translateX(-100%);
+    margin-left: 0 !important;
+    opacity: 1 !important; pointer-events: auto !important;
+    z-index: 40;
+  }
+  #sidebar.open { transform: translateX(0) !important; }
+  #shell.sidebar-collapsed #sidebar { transform: translateX(-100%); margin-left: 0; }
+  #sb-overlay.show { display: block; }
+  #chat-inner { padding: 0 14px; }
+  #input-bar  { padding: 10px 14px 16px; }
+  .bubble     { font-size: .89rem; }
+  .login-card { padding: 32px 24px; }
+  .welcome-wrap { padding: 28px 12px; }
+  .welcome-wrap h2 { font-size: 1.35rem; }
+  .model-badge { display: none; }
+}
+@media (max-width: 480px) {
+  .status-pill { display: none; }
+  .bubble-wrap { max-width: 86%; }
+  .ba-btn span { display: none; }
+  #hdr-greeting { display: none !important; }
+}
+@media (min-width: 769px) {
+  #sidebar { position: relative; transform: none; }
+  #shell.sidebar-collapsed #sidebar {
+    transform: translateX(-100%);
+    margin-left: calc(-1 * var(--sidebar-w));
+    opacity: 0; pointer-events: none;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- ── LOGIN ── -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <h1>Welcome to <span>Zyra AI</span></h1>
+    <p>Your smart, stylish AI assistant. Tell us your name to get started.</p>
+    <div class="login-field">
+      <label>Your Name</label>
+      <input type="text" id="login-name" placeholder="e.g. Anand" maxlength="32" autocomplete="given-name" />
+    </div>
+    <div class="login-field">
+      <label>Email <span style="color:var(--txt3);font-size:.70rem;font-weight:400">(optional)</span></label>
+      <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" />
+    </div>
+    <button class="btn-primary" id="login-btn">Start Chatting →</button>
+  </div>
+</div>
+
+<!-- ── SHELL ── -->
+<div id="shell">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sb-top">
+      <button class="new-chat-btn" id="new-chat-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        New Chat
+      </button>
+    </div>
+    <div class="sb-section-label">Recent</div>
+    <div class="sb-history" id="sb-history">
+      <div class="hist-empty">No chats yet.<br>Start a conversation!</div>
+    </div>
+    <div class="sb-bottom">
+      <div class="user-tile">
+        <div class="user-avatar" id="sb-avatar">A</div>
+        <div class="user-info">
+          <div class="user-name" id="sb-uname">User</div>
+          <div class="user-label">Free Plan</div>
+        </div>
+        <button class="logout-btn" id="logout-btn" title="Logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="sb-overlay"></div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- Header -->
+    <header id="hdr">
+      <div class="hdr-left">
+        <button id="sb-toggle" aria-label="Toggle sidebar">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line class="bar bar-top" x1="2" y1="5"  x2="18" y2="5"/>
+            <line class="bar bar-mid" x1="2" y1="10" x2="18" y2="10"/>
+            <line class="bar bar-bot" x1="2" y1="15" x2="18" y2="15"/>
+          </svg>
+        </button>
+        <div class="hdr-brand">
+          <div class="hdr-logo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <div style="display:flex; flex-direction:column; line-height:1.25; gap:0px;">
+            <span class="hdr-name" style="line-height:1.1;">Zyra <span>AI</span></span>
+            <span style="font-size:0.67rem; font-weight:500; color:#4b5e7a; letter-spacing:0.04em; white-space:nowrap;">by Anand Singh</span>
+          </div>
+        </div>
+      </div>
+      <div class="hdr-right">
+        <div id="hdr-greeting" style="font-size:.82rem;color:var(--txt2);font-weight:500;letter-spacing:-.01em;display:none;padding:4px 12px;background:rgba(255,255,255,.04);border:1px solid var(--glass-b);border-radius:20px;white-space:nowrap;"></div>
+        <div class="status-pill"><div class="status-dot"></div>Online</div>
+        <span class="model-badge">Zyra v1</span>
+        <button class="icon-btn" id="hdr-clear" title="Clear chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Chat -->
+    <div id="chat-area" role="log" aria-live="polite">
+      <div id="chat-inner"></div>
+    </div>
+
+    <!-- Input -->
+    <div id="input-bar">
+      <div class="input-max">
+        <div class="input-wrap">
+          <textarea id="msg-input" rows="1" placeholder="Message Zyra…" aria-label="Type a message" spellcheck="true"></textarea>
+          <button id="clear-btn" title="Clear chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            </svg>
+            <span>Clear</span>
+          </button>
+          <button id="send-btn" aria-label="Send" disabled>
+            <svg id="send-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+        <div class="input-footer">
+          <span class="input-hint">Press <kbd>Enter</kbd> to send &nbsp;·&nbsp; <kbd>Shift+Enter</kbd> for new line</span>
+          <span class="char-count" id="char-count">0 / 4000</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /shell -->
+
+<div id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   CONFIG
+   API calls go to the local backend proxy — no key in frontend
+═══════════════════════════════════════════════════════════ */
+const BACKEND_URL = 'http://localhost:3000';  // ← Change to your deployed URL in production
+const MAX_CHARS   = 4000;
+
+// Creator questions are answered locally — no API call needed
+const CREATOR_RE = [
+  /who\s+(made|built|created|developed|programmed|coded|designed)\s+(you|zyra)/i,
+  /who\s+is\s+(your|zyra'?s?)\s+(creator|developer|maker|author|programmer|owner)/i,
+  /who\s+(are\s+you\s+made\s+by|did\s+you\s+come\s+from)/i,
+  /(your|zyra'?s?)\s+(creator|developer|maker|owner)/i,
+];
+
+/* ═══════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════ */
+let activeId  = null;
+let isLoading = false;
+let userName  = '';
+
+/* ═══════════════════════════════════════════════════════════
+   LOCALSTORAGE HELPERS
+═══════════════════════════════════════════════════════════ */
+const LS = {
+  get: (k, fb=null) => { try { const v=localStorage.getItem(k); return v!==null?JSON.parse(v):fb; } catch{ return fb; } },
+  set: (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} },
+  del: (k)   => { try{ localStorage.removeItem(k); }catch{} },
+};
+
+function getChats()           { return LS.get('zyra_chats', []); }
+function saveChats(list)      { LS.set('zyra_chats', list); }
+function getMessages(id)      { return LS.get(`zyra_msg_${id}`, []); }
+function saveMessages(id,msgs){ LS.set(`zyra_msg_${id}`, msgs); }
+function deleteChat(id)       { saveChats(getChats().filter(x=>x.id!==id)); LS.del(`zyra_msg_${id}`); }
+
+function newChatObj(title='New Chat') {
+  return { id: 'c_'+Date.now()+'_'+Math.random().toString(36).slice(2,7), title, ts: Date.now() };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DOM REFS
+═══════════════════════════════════════════════════════════ */
+const loginScreen = document.getElementById('login-screen');
+const loginName   = document.getElementById('login-name');
+const loginEmail  = document.getElementById('login-email');
+const loginBtn    = document.getElementById('login-btn');
+const shell       = document.getElementById('shell');
+const sbHistory   = document.getElementById('sb-history');
+const sbAvatar    = document.getElementById('sb-avatar');
+const sbUname     = document.getElementById('sb-uname');
+const newChatBtn  = document.getElementById('new-chat-btn');
+const logoutBtn   = document.getElementById('logout-btn');
+const sidebar     = document.getElementById('sidebar');
+const sbOverlay   = document.getElementById('sb-overlay');
+const sbToggle    = document.getElementById('sb-toggle');
+const chatInner   = document.getElementById('chat-inner');
+const chatArea    = document.getElementById('chat-area');
+const msgInput    = document.getElementById('msg-input');
+const sendBtn     = document.getElementById('send-btn');
+const sendIcon    = document.getElementById('send-icon');
+const clearBtn    = document.getElementById('clear-btn');
+const hdrClear    = document.getElementById('hdr-clear');
+const charCount   = document.getElementById('char-count');
+const toast       = document.getElementById('toast');
+const inputWrap   = document.querySelector('.input-wrap');
+
+/* ═══════════════════════════════════════════════════════════
+   ── CORE API FUNCTION ──
+   Calls the backend proxy. The backend holds the API key.
+   Never calls OpenAI directly from the frontend.
+═══════════════════════════════════════════════════════════ */
+async function askAI(message, history = []) {
+ const BACKEND_URL = "http://localhost:3000";
+  const res = await fetch(`${BACKEND_URL}/chat`, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ message, history }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || `Server error ${res.status}`);
+  }
+
+  const data = await res.json();
+  if (!data.reply) throw new Error('Empty response from server.');
+  return data.reply;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   LOGIN
+═══════════════════════════════════════════════════════════ */
+function initLogin() {
+  const saved = LS.get('zyra_user');
+  if (saved && saved.name) { loginScreen.style.display='none'; bootApp(saved.name); return; }
+  loginScreen.style.display = 'flex';
+  loginName.focus();
+}
+
+loginBtn.addEventListener('click', doLogin);
+loginName.addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventDefault(); loginEmail.focus(); } });
+loginEmail.addEventListener('keydown', e => { if (e.key==='Enter'){ e.preventDefault(); doLogin(); } });
+
+function doLogin() {
+  const name = loginName.value.trim();
+  if (!name) {
+    loginName.style.boxShadow = '0 0 0 2px rgba(239,68,68,.5)';
+    loginName.focus();
+    setTimeout(() => loginName.style.boxShadow='', 800);
+    return;
+  }
+  LS.set('zyra_user', { name, email: loginEmail.value.trim() });
+  loginScreen.classList.add('hide');
+  setTimeout(() => { loginScreen.style.display='none'; loginScreen.classList.remove('hide'); bootApp(name); }, 280);
+}
+
+function bootApp(name) {
+  userName = name;
+  sbUname.textContent = name;
+  sbAvatar.textContent = name[0].toUpperCase();
+  const greet = document.getElementById('hdr-greeting');
+  if (greet) { greet.textContent=`Hi, ${name} 👋`; greet.style.display='block'; }
+  shell.classList.add('visible');
+  renderSidebar();
+  const chats = getChats();
+  if (chats.length) loadChat(chats[0].id); else renderWelcome();
+  msgInput.focus();
+}
+
+logoutBtn.addEventListener('click', () => { LS.del('zyra_user'); location.reload(); });
+
+/* ═══════════════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════════════ */
+function renderSidebar() {
+  const chats = getChats();
+  sbHistory.innerHTML = '';
+  if (!chats.length) {
+    sbHistory.innerHTML = '<div class="hist-empty">No chats yet.<br>Start a conversation!</div>';
+    return;
+  }
+  chats.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'hist-item' + (c.id===activeId ? ' active' : '');
+    item.dataset.id = c.id;
+    item.innerHTML = `
+      <span class="hi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+      <span class="hist-title">${escHtml(c.title)}</span>
+      <button class="hist-del" data-id="${c.id}" title="Delete">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>`;
+    item.addEventListener('click', e => {
+      if (e.target.closest('.hist-del')) {
+        const id = e.target.closest('.hist-del').dataset.id;
+        deleteChat(id);
+        if (id===activeId) { activeId=null; const rem=getChats(); if(rem.length) loadChat(rem[0].id); else renderWelcome(); }
+        renderSidebar(); return;
+      }
+      loadChat(c.id); closeSidebar();
+    });
+    sbHistory.appendChild(item);
+  });
+}
+
+sbToggle.addEventListener('click', toggleSidebar);
+sbOverlay.addEventListener('click', closeSidebar);
+
+function isMobile() { return window.innerWidth <= 768; }
+
+function toggleSidebar() {
+  if (isMobile()) {
+    sidebar.classList.toggle('open');
+    sbOverlay.classList.toggle('show');
+  } else {
+    shell.classList.toggle('sidebar-collapsed');
+    LS.set('zyra_sb_state', shell.classList.contains('sidebar-collapsed') ? '1' : '0');
+  }
+}
+function closeSidebar() {
+  sidebar.classList.remove('open');
+  sbOverlay.classList.remove('show');
+}
+(function restoreSbState() {
+  if (!isMobile() && LS.get('zyra_sb_state') === '1') shell.classList.add('sidebar-collapsed');
+})();
+window.addEventListener('resize', () => {
+  if (!isMobile()) { sidebar.classList.remove('open'); sbOverlay.classList.remove('show'); }
+  else             { shell.classList.remove('sidebar-collapsed'); }
+});
+
+/* ═══════════════════════════════════════════════════════════
+   NEW CHAT / LOAD CHAT
+═══════════════════════════════════════════════════════════ */
+newChatBtn.addEventListener('click', () => { createNewChat(); closeSidebar(); });
+
+function createNewChat() { activeId=null; renderWelcome(); renderSidebar(); msgInput.focus(); }
+
+function loadChat(id) {
+  activeId = id;
+  chatInner.innerHTML = '';
+  const msgs = getMessages(id);
+  if (!msgs.length) { renderWelcome(); return; }
+  chatInner.appendChild(makeDaySep('Today'));
+  msgs.forEach(m => appendBubble(m.role, m.content, false));
+  renderSidebar();
+  scrollBottom(false);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   WELCOME SCREEN
+═══════════════════════════════════════════════════════════ */
+const CHIPS = [
+  'Explain quantum computing simply',
+  'Write a haiku about the ocean',
+  'Help me debug my code',
+  'What are black holes?',
+  'Give me a productivity tip',
+  'Write a cold email template',
+];
+
+function renderWelcome() {
+  chatInner.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'welcome-wrap';
+  div.innerHTML = `
+    <div class="welcome-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="40" height="40">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <h2>Hello, <span>${escHtml(userName)}</span> 👋</h2>
+    <p>I'm Zyra — your intelligent AI companion. Ask me anything, from code to creativity.</p>
+    <div class="chip-grid">
+      ${CHIPS.map(c=>`<button class="chip" data-text="${escHtml(c)}">${escHtml(c)}</button>`).join('')}
+    </div>`;
+  div.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
+    msgInput.value = btn.dataset.text; syncInput(); sendMessage();
+  }));
+  chatInner.appendChild(div);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CLEAR CHAT
+═══════════════════════════════════════════════════════════ */
+function clearCurrentChat() {
+  if (!activeId) { renderWelcome(); return; }
+  saveMessages(activeId, []); renderWelcome(); showToast('Chat cleared');
+}
+clearBtn.addEventListener('click', clearCurrentChat);
+hdrClear.addEventListener('click', clearCurrentChat);
+
+/* ═══════════════════════════════════════════════════════════
+   MARKDOWN (minimal safe)
+═══════════════════════════════════════════════════════════ */
+function renderMd(text) {
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/```([\w]*)\n?([\s\S]*?)```/g, (_,_l,code) => `<pre><code>${code.trim()}</code></pre>`)
+    .replace(/`([^`\n]+)`/g,'<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,'<em>$1</em>')
+    .replace(/^### (.+)$/gm,'<strong style="font-size:.96rem;color:#e2e8f0">$1</strong>')
+    .replace(/^## (.+)$/gm, '<strong style="font-size:1rem;color:#f1f5f9">$1</strong>')
+    .replace(/^# (.+)$/gm,  '<strong style="font-size:1.05rem;color:#f8fafc">$1</strong>')
+    .replace(/^\s*[-*] (.+)$/gm,'• $1')
+    .replace(/\n/g,'<br>');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   APPEND MESSAGE BUBBLE
+═══════════════════════════════════════════════════════════ */
+function makeDaySep(label) {
+  const d = document.createElement('div'); d.className='day-sep';
+  d.innerHTML = `<span>${escHtml(label)}</span>`; return d;
+}
+
+function appendBubble(role, text, animated=true) {
+  removeWelcome();
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+  if (!animated) row.style.animation = 'none';
+
+  const av = document.createElement('div');
+  av.className = `avatar ${role==='user'?'user-av':'ai-av'}`;
+  av.textContent = role==='user' ? (userName[0]||'U').toUpperCase() : 'Z';
+
+  const bwrap = document.createElement('div');
+  bwrap.className = 'bubble-wrap';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = renderMd(text);
+
+  const actions = document.createElement('div');
+  actions.className = 'bubble-actions';
+  actions.innerHTML = `
+    <button class="ba-btn copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+      </svg>
+      <span>Copy</span>
+    </button>`;
+  actions.querySelector('.copy-btn').addEventListener('click', function() {
+    navigator.clipboard.writeText(text).then(() => {
+      this.classList.add('copied');
+      this.querySelector('span').textContent = 'Copied!';
+      setTimeout(() => { this.classList.remove('copied'); this.querySelector('span').textContent='Copy'; }, 2000);
+    });
+  });
+
+  bwrap.appendChild(bubble);
+  bwrap.appendChild(actions);
+  if (role==='user') { row.appendChild(bwrap); row.appendChild(av); }
+  else               { row.appendChild(av);    row.appendChild(bwrap); }
+  chatInner.appendChild(row);
+  scrollBottom();
+  return bubble;
+}
+
+function removeWelcome() {
+  const w = chatInner.querySelector('.welcome-wrap'); if (w) w.remove();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TYPING INDICATOR
+═══════════════════════════════════════════════════════════ */
+function showTyping() {
+  const row = document.createElement('div');
+  row.className = 'typing-row'; row.id = 'typing-row';
+  row.innerHTML = `
+    <div class="avatar ai-av">Z</div>
+    <div class="typing-bubble">
+      <span class="typing-label">Zyra is typing</span>
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>`;
+  chatInner.appendChild(row);
+  scrollBottom();
+}
+function removeTyping() { const r=document.getElementById('typing-row'); if(r) r.remove(); }
+
+/* ═══════════════════════════════════════════════════════════
+   LOADING + RGB THINKING STATE
+═══════════════════════════════════════════════════════════ */
+function setThinking(on) {
+  chatArea.classList.toggle('thinking', on);
+  inputWrap.classList.toggle('thinking', on);
+}
+
+function setLoading(on) {
+  isLoading = on;
+  sendBtn.disabled = on || !msgInput.value.trim();
+  setThinking(on);
+  if (on) {
+    const ring = document.createElement('div'); ring.className='spin-ring';
+    sendIcon.style.display = 'none';
+    sendBtn.appendChild(ring);
+  } else {
+    const r = sendBtn.querySelector('.spin-ring'); if (r) r.remove();
+    sendIcon.style.display = 'block';
+    sendBtn.disabled = !msgInput.value.trim();
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SCROLL / TOAST
+═══════════════════════════════════════════════════════════ */
+function scrollBottom(smooth=true) {
+  requestAnimationFrame(() => {
+    chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: smooth?'smooth':'instant' });
+  });
+}
+
+let toastTimer;
+function showToast(msg) {
+  toast.textContent = msg; toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INPUT SYNC
+═══════════════════════════════════════════════════════════ */
+function syncInput() {
+  msgInput.style.height = 'auto';
+  msgInput.style.height = Math.min(msgInput.scrollHeight, 160) + 'px';
+  const len = msgInput.value.length;
+  charCount.textContent = `${len} / ${MAX_CHARS}`;
+  charCount.style.color = len > MAX_CHARS*0.9 ? '#f87171' : 'var(--txt3)';
+  sendBtn.disabled = !msgInput.value.trim() || isLoading || len > MAX_CHARS;
+}
+
+msgInput.addEventListener('input', syncInput);
+msgInput.addEventListener('keydown', e => {
+  if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+sendBtn.addEventListener('click', sendMessage);
+
+/* ═══════════════════════════════════════════════════════════
+   SEND MESSAGE
+   ─ Routes through backend proxy, never calls OpenAI directly
+═══════════════════════════════════════════════════════════ */
+async function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text || isLoading || text.length > MAX_CHARS) return;
+
+  // Create a new chat session if none is active
+  if (!activeId) {
+    const chat = newChatObj(text.slice(0,42) + (text.length>42?'…':''));
+    const chats = getChats(); chats.unshift(chat); saveChats(chats);
+    activeId = chat.id;
+    chatInner.innerHTML = '';
+    chatInner.appendChild(makeDaySep('Today'));
+  }
+
+  // Persist user message
+  const msgs = getMessages(activeId);
+  msgs.push({ role:'user', content:text });
+  saveMessages(activeId, msgs);
+
+  msgInput.value = ''; syncInput();
+  appendBubble('user', text);
+
+  // Update chat title on first message
+  const chats = getChats();
+  const ci = chats.findIndex(c=>c.id===activeId);
+  if (ci!==-1 && msgs.length===1) {
+    chats[ci].title = text.slice(0,42) + (text.length>42?'…':'');
+    saveChats(chats);
+  }
+  renderSidebar();
+
+  // ── Creator question → instant local reply, no API needed ──
+  if (CREATOR_RE.some(re => re.test(text))) {
+    setThinking(true); showTyping();
+    await delay(480);
+    removeTyping(); setThinking(false);
+    const reply = 'I was developed by **Anand Singh**. 🙌';
+    msgs.push({ role:'assistant', content:reply });
+    saveMessages(activeId, msgs);
+    appendBubble('ai', reply);
+    return;
+  }
+
+  // ── Regular message → call backend proxy ──
+  setLoading(true); showTyping();
+
+  // Build history (last 20 turns) for multi-turn context
+  const history = msgs.slice(-21, -1).map(m => ({
+    role:    m.role === 'ai' ? 'assistant' : m.role,
+    content: m.content,
+  }));
+
+  try {
+    const reply = await askAI(text, history);
+
+    removeTyping();
+    msgs.push({ role:'assistant', content:reply });
+    saveMessages(activeId, msgs);
+    appendBubble('ai', reply);
+
+  } catch (err) {
+    removeTyping();
+    const errMsg = `⚠️ ${err.message || 'Something went wrong. Is the backend running?'}`;
+    appendBubble('ai', errMsg).classList.add('error-bubble');
+  } finally {
+    setLoading(false);
+    msgInput.focus();
+  }
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+/* ═══════════════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════════════ */
+initLogin();
+</script>
+</body>
+</html>
